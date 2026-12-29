@@ -1,0 +1,197 @@
+<ng-template #modes>
+  <div class="mode" aria-label="對戰模式">
+    <button [class.sel]="!profile.ai" [attr.aria-pressed]="!profile.ai" (click)="mode(false)"><rr-icon name="UsersRound"/>雙人對戰</button>
+    <button [class.sel]="profile.ai" [attr.aria-pressed]="profile.ai" (click)="mode(true)"><rr-icon name="Bot"/>單人 AI</button>
+  </div>
+</ng-template>
+@if(playing){
+  <rr-arena [id]="chosen" [series]="series" [ai]="activeAI" [hd]="profile.fullHD" [muted]="!profile.sound"
+    [playSound]="playSound" [fullscreen]="full" [canFullscreen]="screenAvailable" [next]="next"
+    (toggleScreen)="toggleScreen()" (toggleSound)="toggleSound()" (leave)="leave()"
+    (complete)="complete($event)" (advance)="advance()"/>
+} @else {
+  <header class="site-header">
+    <div class="wrap top">
+      <button class="brand" aria-label="Rally Room 遊戲大廳" (click)="navigate('home')">
+        <svg viewBox="0 0 64 48" aria-hidden="true">
+          <path fill="currentColor" d="M17 6H47Q55 6 58 17L63 35Q65 45 56 46C49 47 44 36 39 36H25C19 36 16 46 8 46Q-1 45 1 35L6 17Q9 6 17 6Z"/>
+          <path stroke="#11151b" stroke-width="4.3" stroke-linecap="round" d="M13 21h13m-6.5-6.5v13"/>
+          <g fill="#11151b"><circle cx="41" cy="24" r="3.4"/><circle cx="49" cy="17" r="3.4"/></g>
+        </svg>
+        <span>RALLY<span>ROOM</span></span>
+      </button>
+      <nav>
+        @for(link of nav;track link.key){
+          <button [class.active]="page===link.key" [attr.aria-current]="page===link.key?'page':null" (click)="navigate(link.key)"><rr-icon [name]="link.icon"/>{{link.name}}</button>
+        }
+      </nav>
+      <div class="top-controls">
+        <div class="top-mode"><ng-container *ngTemplateOutlet="modes"/></div>
+        <button class="icon-btn" [attr.aria-label]="profile.sound?'關閉音效':'開啟音效'" [title]="profile.sound?'關閉音效':'開啟音效'" (click)="toggleSound()"><rr-icon [name]="profile.sound?'Volume2':'VolumeX'"/></button>
+        @if(screenAvailable){<button class="icon-btn expand" [attr.aria-label]="full?'退出全螢幕':'全螢幕'" title="切換全螢幕" (click)="toggleScreen()"><rr-icon [name]="full?'Minimize':'Maximize'"/></button>}
+        <button class="icon-btn" title="設定" aria-label="設定" (click)="show('settings')"><rr-icon name="Settings"/></button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap lobby">
+    @if(page==='home'){
+      @let pick = entries[featured];
+      <section class="hero" [class.alt]="slide!==0" (touchstart)="swipeStart($event)" (touchend)="swipeEnd($event)">
+        <img class="hero-art" alt="" [src]="'art/'+(slide===0?'hero':featured)+'.webp'" fetchpriority="high">
+        <div class="hero-copy">
+          <div class="featured"><rr-icon name="Zap" class="fill"/>精選遊戲</div>
+          <h1>{{pick.title}}<span>{{pick.en}}</span></h1>
+          <p>{{pick.goal}}</p>
+          <div class="hero-actions">
+            <button matRipple class="primary" (click)="select(featured)"><rr-icon name="Play" class="fill"/>開始遊戲</button>
+            <button matRipple class="secondary" (click)="random()"><rr-icon name="Shuffle"/>隨機遊戲</button>
+          </div>
+        </div>
+        <div class="indicators">
+          @for(id of features;track id){
+            <button [attr.aria-label]="'精選 '+entries[id].title" [class.current]="$index===slide" (click)="slide=$index"><i></i></button>
+          }
+        </div>
+        <div class="hero-arrows">
+          <button class="circle" aria-label="上一款" (click)="shift(-1)"><rr-icon name="ChevronLeft"/></button>
+          <button class="circle" aria-label="下一款" (click)="shift(1)"><rr-icon name="ChevronRight"/></button>
+        </div>
+      </section>
+      <div class="library-bar">
+        <h2 class="section-title">遊戲庫<span>{{visible.length}}</span></h2>
+        <div class="filters">
+          @for(c of categories;track c){
+            <button [class.sel]="filter===c" [attr.aria-pressed]="filter===c" (click)="filter=c">
+              @if(c==='收藏'){<rr-icon name="Heart"/>}{{c}}
+            </button>
+          }
+        </div>
+      </div>
+      <div class="library">
+        @for(id of visible;track id){
+          @let e=entries[id];
+          @let liked=profile.favorites.includes(id);
+          <article class="game-card">
+            <button class="open-game" (click)="select(id)" [attr.aria-label]="'遊玩'+e.title">
+              <img [src]="'art/'+id+'.webp'" alt="" [attr.loading]="$index<4?'eager':'lazy'">
+              <div class="caption"><strong>{{e.title}}</strong><span>{{e.en}}</span></div>
+              <div class="launch"><rr-icon name="Play" class="fill"/></div>
+            </button>
+            <button class="circle favorite" [attr.aria-label]="(liked?'取消收藏':'收藏')+e.title" [attr.aria-pressed]="liked" [class.liked]="liked" (click)="favorite(id)"><rr-icon name="Heart" [class.fill]="liked"/></button>
+          </article>
+        } @empty {
+          <div class="empty"><rr-icon name="Heart"/>點選遊戲封面上的愛心，就能在這裡找到它。<button class="secondary" (click)="filter='全部'">顯示全部</button></div>
+        }
+      </div>
+    } @else if(page==='cup'){
+      <section class="subpage">
+        <div class="page-title"><h1 class="section-title">盃賽模式</h1>
+          @if(!cup){ <ng-container *ngTemplateOutlet="modes"/> }
+        </div>
+        @if(cup && table){
+          <div class="summary">
+            <rr-icon name="Trophy" class="award"/>
+            <div class="eyebrow">{{cup.ai?'單人 AI':'雙人對戰'}} ・ 已完成 {{cup.results.length}} / {{cup.games.length}} 場</div>
+            <h2>{{table.finished?(table.winner==='draw'?'盃賽平手':label(table.winner,cup.ai)+'出'):'盃賽進行中'}}</h2>
+            <div class="total"><span class="blue">玩家 1</span><b>{{table.scores[0]}} : {{table.scores[1]}}</b><span class="red">{{cup.ai?'電腦 AI':'玩家 2'}}</span></div>
+            <div class="actions">
+              @if(!table.finished){
+                <button class="secondary" (click)="show('abandon')">結束盃賽</button>
+                <button class="primary" (click)="advance()"><rr-icon name="Play" class="fill"/>{{next}}</button>
+              } @else {
+                <button class="primary" (click)="resetCup()"><rr-icon name="RotateCcw"/>建立新盃賽</button>
+              }
+            </div>
+          </div>
+          @for(id of cup.games;track id){
+            <div class="line"><b class="number">{{$index+1}}</b><img [src]="'art/'+id+'.webp'" alt="">{{entries[id].title}}
+              <strong>{{ $index < cup.results.length?label(cup.results[$index],cup.ai):$index===cup.results.length?'下一場':'待對戰' }}</strong>
+            </div>
+          }
+        } @else {
+          <p>依序選擇 2 至 12 款遊戲。每場勝者得 3 分，平手各得 1 分，總分最高者奪冠。</p>
+          <div class="setup">
+            <b>已選 {{schedule.length}} 場</b>
+            <button class="secondary" (click)="shuffle()"><rr-icon name="Shuffle"/>隨機選擇</button>
+            <button class="primary" [disabled]="schedule.length<2" (click)="startCup()"><rr-icon name="Trophy"/>開始盃賽</button>
+          </div>
+          <div class="picks">
+            @for(id of ids;track id){
+              @let index=schedule.indexOf(id);
+              <button [class.picked]="index!==-1" (click)="pick(id)" [attr.aria-pressed]="index!==-1">
+                <img [src]="'art/'+id+'.webp'" alt="">{{entries[id].title}}<i>{{index===-1?'':index+1}}</i>
+              </button>
+            }
+          </div>
+        }
+      </section>
+    } @else {
+      <section class="subpage">
+        <div class="page-title"><h1 class="section-title">對戰紀錄</h1><ng-container *ngTemplateOutlet="modes"/></div>
+        <div class="summary">
+          <div class="eyebrow">累計積分 ・ {{stats.played}} 場對戰</div>
+          <div class="total"><span class="blue">玩家 1</span><b>{{stats.points[0]}} : {{stats.points[1]}}</b><span class="red">{{profile.ai?'電腦 AI':'玩家 2'}}</span></div>
+          <p>{{stats.wins[0]}} 勝　・　{{stats.draws}} 平手　・　{{stats.wins[1]}} 敗</p>
+        </div>
+        <p>每勝一場得 3 分，平手各得 1 分。此裝置保留最近 100 場明細。</p>
+        @for(row of recent;track row.date){
+          <div class="line">
+            <img [src]="'art/'+row.id+'.webp'" alt="">
+            <div>{{entries[row.id].title}}<small>{{row.date|date:'MM/dd HH:mm'}} {{row.cup?'・盃賽':''}}</small></div>
+            <b class="mini-score">{{row.scores[0]}} : {{row.scores[1]}}</b>
+            <strong [class.blue]="row.winner===0" [class.red]="row.winner===1">{{label(row.winner,row.ai)}}</strong>
+          </div>
+        } @empty {
+          <div class="empty"><rr-icon name="Medal"/>尚無此模式的對戰紀錄<button class="primary" (click)="navigate('home')">前往遊戲大廳</button></div>
+        }
+      </section>
+    }
+    <footer>RALLY ROOM <span>•</span> 雙人遊戲室
+      @if(cached()){<span class="offline"><rr-icon name="CircleCheck"/>可離線遊玩</span>}
+    </footer>
+  </main>
+}
+<dialog #modal (click)="$event.target===modal&&close()" [attr.aria-label]="popup==='game'?entries[chosen].title:'遊戲設定'">
+  <div class="panel">
+    <button class="close circle" aria-label="關閉" (click)="close()"><rr-icon name="X"/></button>
+    @if(popup==='game'){
+      @let item=entries[chosen];
+      <div class="preview">
+        <img [src]="'art/'+chosen+'.webp'" alt="">
+        <div><span>{{series || item.en}}</span><h2>{{item.title}}</h2></div>
+      </div>
+      @if(!inCup){ <ng-container *ngTemplateOutlet="modes"/> }
+      @else { <div class="eyebrow">盃賽 ・ {{activeAI?'單人 AI':'雙人對戰'}}</div> }
+      <p class="goal">{{item.goal}}</p>
+      <div class="instructions"><rr-icon name="Hand"/><p>{{item.controls}}</p></div>
+      @if(item.keyboard){<div class="instructions"><rr-icon name="Keyboard"/><p>{{item.keyboard}}</p></div>}
+      <button matRipple class="primary wide" (click)="play()"><rr-icon class="fill" name="Play"/>開始對戰</button>
+    } @else if(popup==='settings'){
+      <h2>遊戲設定</h2>
+      <div class="setting"><b>遊戲音效</b><button class="toggle" role="switch" aria-label="遊戲音效" [attr.aria-checked]="profile.sound" (click)="toggleSound()"><i></i></button></div>
+      <div class="setting"><b>畫面解析度</b>
+        <select aria-label="畫面解析度" [value]="profile.fullHD?'hd':'low'" (change)="profile.fullHD=($any($event.target).value==='hd');save()">
+          <option value="hd">1920 × 1080</option><option value="low">1280 × 720</option>
+        </select>
+      </div>
+      <div class="setting"><b>主題色</b>
+        <div class="swatches">
+          @for(theme of themes;track theme.name){
+            <button [title]="theme.name" [attr.aria-label]="theme.name" [attr.aria-pressed]="profile.theme===$index" [style.background]="theme.color" (click)="profile.theme=$index;save()">
+              @if(profile.theme===$index){<rr-icon name="Check"/>}
+            </button>
+          }
+        </div>
+      </div>
+      <p>{{cached()?'可離線遊玩。使用同一瀏覽器重新開啟此網址即可。':'首次遊玩請保持連線，直到頁尾顯示「可離線遊玩」。'}}</p>
+      @if(profile.recent.length){<button class="back danger" (click)="popup='reset'"><rr-icon name="Trash2"/>清除對戰紀錄</button>}
+      <button class="primary wide" (click)="close()">完成</button>
+    } @else {
+      <h2>{{popup==='reset'?'清除對戰紀錄？':'結束這次盃賽？'}}</h2>
+      <p>{{popup==='reset'?'將永久清除此裝置的雙人與 AI 對戰紀錄及累計積分。':'將放棄未完成的賽程，已獲得的累計積分會保留。'}}</p>
+      <div class="actions"><button class="secondary" (click)="close()">取消</button>
+      <button class="primary" (click)="popup==='reset'?resetHistory():resetCup()">{{popup==='reset'?'清除紀錄':'結束盃賽'}}</button></div>
+    }
+  </div>
+</dialog>
+@if(warning()){<div class="toast" role="status">{{warning()}}</div>}
